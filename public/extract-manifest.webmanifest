@@ -1,0 +1,17 @@
+{
+  "name": "Motion Extract",
+  "short_name": "Extract",
+  "description": "Standalone real-time motion extraction PWA: difference, background subtraction, motion masks, temporal trails and optical flow. Local-only GPU processing.",
+  "start_url": "./extract.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0a0e16",
+  "theme_color": "#0a0e16",
+  "icons": [
+    { "src": "./icons/extract-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./icons/extract-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "./icons/extract-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "categories": ["photo", "video", "utilities"]
+}
