@@ -16,7 +16,7 @@ import type {
 import { WebGLRenderer } from '../gl/WebGLRenderer';
 import { CameraManager } from '../input/CameraManager';
 import { DemoSource } from '../input/DemoSource';
-import type { InputSource } from '../input/InputSource';
+import { normalizeSourceError, type InputSource } from '../input/InputSource';
 import { VideoSourceManager } from '../input/VideoSourceManager';
 import { downsampleToGray, extractRegions, RegionTracker } from '../motion/regions';
 import { exportRecording, exportSnapshot } from './ExportManager';
@@ -263,10 +263,9 @@ export class Engine {
       }
     } catch (err) {
       if (gen !== this.sourceGeneration) return null;
-      const code = err instanceof Error ? err.name : 'SourceError';
-      const message = err instanceof Error ? err.message : String(err);
-      this.bus.emit('source', { kind, capabilities: null, error: { code, message } });
-      this.bus.emit('error', { code, message });
+      const normalized = normalizeSourceError(err);
+      this.bus.emit('source', { kind, capabilities: null, error: normalized });
+      this.bus.emit('error', normalized);
       // Keep the stage live instead of a black canvas when a source fails.
       try {
         await this.demo.start();

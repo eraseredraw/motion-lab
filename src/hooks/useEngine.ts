@@ -84,7 +84,8 @@ export function useEngine(
         ...s,
         sourceKind: capabilities ? capabilities.kind : (error ? s.sourceKind : kind),
         capabilities,
-        sourceError: error,
+        // Demo fallback after a source failure must not hide the original error.
+        sourceError: error ?? (kind === 'demo' && s.sourceError ? s.sourceError : null),
       }))),
       engine.bus.on('error', (sourceError) => setState((s) => ({ ...s, sourceError }))),
       engine.bus.on('backend', (backend) => setState((s) => ({ ...s, backend }))),
@@ -132,6 +133,7 @@ export function useEngine(
   }, []);
 
   const selectSource = useCallback(async (kind: SourceKind, options?: { camera?: Partial<CameraConstraints>; file?: File }) => {
+    setState((s) => ({ ...s, sourceError: null }));
     return engineRef.current?.setSource(kind, options) ?? null;
   }, []);
 

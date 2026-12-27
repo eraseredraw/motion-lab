@@ -29,6 +29,25 @@ Date: 2026-12-26. All work local, no network services or external assets at runt
 | 21 | Documentation (12 files) | DONE | `docs/**` + this file |
 | 22 | Verification: typecheck, 53 tests (incl. control audit), production build, preview HTTP checks | DONE | see §23, §24 |
 
+## §26 Full Verification & "Everything Broken" Fix (2026-12-27)
+
+User report: "скттингс не работают, камерв не рвботает слои не добавляются, сыро очень" / "проверь все".
+
+Root causes found:
+1. **Canvas2D fallback crash**: `WebGLRenderer` binds `webgl2` to the canvas before shader validation; on fallback, `Canvas2DRenderer` called `canvas.getContext('2d')` on the same element → `null` → `Engine` constructor threw → `settings === null` → every panel returned `null` (empty UI, dead controls). Fixed by swapping in a fresh DOM `<canvas>` and notifying `useEngine` via `onCanvasReplaced`; `useEngine` now seeds settings/layers even if engine init fails.
+2. **`localhost` IPv6**: preview bound IPv4-only; browsers resolving `localhost` → `::1` failed. Preview now `--host ::` (dual-stack).
+3. **Stale service worker cache**: SW cache bumped `v3` → `v4`; added **Clear Cache & Reload** in Settings (unregisters SW + clears caches + reloads).
+4. **Hidden camera error**: demo fallback emitted `source` with `error: null`, wiping the camera error banner. `useEngine` now preserves the error on fallback and clears it only on explicit `selectSource`.
+5. **Raw DOM error text**: `Engine.setSource` used raw `err.message`; now uses `normalizeSourceError(err)` (helpful guidance).
+6. **Diagnostics collapsed**: Settings → Diagnostics now open by default (Secure Context / Camera API / Permission / Camera Track).
+
+Verification:
+- `npm run verify` PASS: typecheck, 11 test files / 57 tests, production build.
+- New `tests/unit/camera-ui.test.ts` reproduces and verifies all reported symptoms on full `App`: settings diagnostics + interactive slider, camera stream acquisition + DOM video attachment, camera denial error banner + demo fallback + clear on Use Demo, add/rename/step layer delay.
+- **Production bundle smoke test** (`dist/assets/studio-*.js` and `dist/assets/extract-*.js` loaded in happy-dom): both mount, 7 / 4 tabs, diagnostics & Clear Cache & Reload present, Layers 4 → 5 on `+ Add Layer`.
+- Preview HTTP: IPv4 `127.0.0.1`, IPv6 `localhost`, `/extract.html`, `/sw.js`, hashed assets — all 200.
+- Real headless Chromium still unavailable in this environment (GPU process exits with code 5); see §23.
+
 ## §25 Camera Reliability & Diagnostics Fix (2026-12-27)
 
 User report: "не работает камера". Fixes applied:

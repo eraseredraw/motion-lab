@@ -86,7 +86,7 @@ export function SettingsPanel({ api }: { api: EngineApi }) {
           onChange={(frameRate) => void api.setCameraConstraints({ frameRate })} />
       </Section>
 
-      <Section title="Diagnostics" subtitle="Runtime health & recovery" defaultOpen={false}>
+      <Section title="Diagnostics" subtitle="Runtime health & recovery">
         <div className="stats-grid">
           <Stat label="Backend" value={api.backend.toUpperCase()} />
           <Stat label="Shaders" value={check?.ok ? 'OK' : `${check?.errors.length ?? 0} errors`} />
