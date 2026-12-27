@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { PowerMode } from '../core/types';
 import type { EngineApi } from '../hooks/useEngine';
 import { useCameraDiagnostic } from '../hooks/useCameraDiagnostic';
@@ -7,6 +8,23 @@ export function SettingsPanel({ api }: { api: EngineApi }) {
   const s = api.settings;
   const m = api.metrics;
   const camDiag = useCameraDiagnostic();
+  const [clearing, setClearing] = useState(false);
+
+  const hardReload = async () => {
+    setClearing(true);
+    try {
+      if (typeof caches !== 'undefined') {
+        for (const key of await caches.keys()) await caches.delete(key);
+      }
+      if (typeof navigator !== 'undefined' && navigator.serviceWorker) {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map((r) => r.unregister()));
+      }
+    } catch {
+      // Best effort; reload anyway.
+    }
+    location.reload();
+  };
 
   if (!s) return null;
   const cam = api.engine?.camera.getConstraints();
@@ -97,6 +115,7 @@ export function SettingsPanel({ api }: { api: EngineApi }) {
             Test Context Loss
           </Button>
           <Button onClick={api.resetBackground}>Reset Background</Button>
+          <Button onClick={() => void hardReload()}>{clearing ? 'Reloading…' : 'Clear Cache & Reload'}</Button>
         </div>
       </Section>
     </div>

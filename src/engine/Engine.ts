@@ -29,6 +29,7 @@ export interface EngineOptions {
   forceCanvas2D?: boolean;
   autoStartDemo?: boolean;
   onBackendFallback?: (reason: string) => void;
+  onCanvasReplaced?: (canvas: HTMLCanvasElement) => void;
 }
 
 type Renderer = WebGLRenderer | Canvas2DRenderer;
@@ -90,6 +91,17 @@ export class Engine {
       const check = this.renderer.validateShaders();
       if (!check.ok) throw new Error(`Shader validation failed: ${check.errors.join('; ')}`);
     } catch (err) {
+      // A canvas that already has a WebGL2 context cannot switch to 2d; replace the DOM node.
+      if (!this.canvas.getContext('2d')) {
+        const replacement = document.createElement('canvas');
+        replacement.className = this.canvas.className;
+        replacement.id = this.canvas.id;
+        replacement.style.cssText = this.canvas.style.cssText;
+        this.canvas.parentNode?.insertBefore(replacement, this.canvas);
+        this.canvas.remove();
+        this.canvas = replacement;
+        options.onCanvasReplaced?.(replacement);
+      }
       this.renderer = new Canvas2DRenderer(this.canvas);
       (options.onBackendFallback ?? this.fallbackCallback)?.(err instanceof Error ? err.message : String(err));
     }

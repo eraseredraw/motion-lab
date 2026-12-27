@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Engine } from '../engine/Engine';
+import { cloneSettings, DEFAULT_SETTINGS, defaultLayers } from '../core/defaults';
 import type {
   CameraConstraints,
   EngineSettings,
@@ -58,10 +59,13 @@ export function useEngine(
         overlayCanvas: overlayRef?.current ?? undefined,
         autoStartDemo: true,
         onBackendFallback: (reason) => setState((s) => ({ ...s, backend: 'canvas2d', fallbackReason: reason })),
+        onCanvasReplaced: (replacement) => { canvasRef.current = replacement; },
       });
     } catch (err) {
       setState((s) => ({
         ...s,
+        settings: s.settings ?? cloneSettings(DEFAULT_SETTINGS),
+        layers: s.layers.length ? s.layers : defaultLayers(),
         sourceError: { code: 'EngineInitError', message: err instanceof Error ? err.message : String(err) },
       }));
       return;

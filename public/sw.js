@@ -1,7 +1,7 @@
 /* REAL-TIME MOTION LAB — offline shell service worker.
  * Camera/video streams and exported blobs are never cached or transmitted.
  */
-const CACHE = 'motionlab-shell-v3';
+const CACHE = 'motionlab-shell-v4';
 const CORE = [
   './',
   './index.html',
