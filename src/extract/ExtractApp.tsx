@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { LayersPanel } from '../features/LayersPanel';
 import { Button, Section, Segmented, Slider, Toggle } from '../components/Controls';
 import type { FlowDisplay, MaskMode, ProcessingMode } from '../core/types';
+import { useCameraDiagnostic } from '../hooks/useCameraDiagnostic';
 import { useEngine } from '../hooks/useEngine';
 import { downloadBlob, formatBytes, formatDuration } from '../services/download';
 import { usePwa } from '../services/pwa';
@@ -23,6 +24,7 @@ export function ExtractApp() {
   const fileRef = useRef<HTMLInputElement>(null);
   const api = useEngine(canvasRef, overlayRef);
   const pwa = usePwa();
+  const camDiag = useCameraDiagnostic();
   const [tab, setTab] = useState<ExtractTab>('extract');
   const [recipe, setRecipe] = useState<string>('mask');
   const [status, setStatus] = useState<string | null>(null);
@@ -126,7 +128,13 @@ export function ExtractApp() {
           <div className="notice notice-error">
             <strong>{api.sourceError.code}</strong>
             <span>{api.sourceError.message}</span>
+            <Button onClick={() => void api.selectSource('camera')} variant="accent">Retry Camera</Button>
             <Button onClick={() => void api.selectSource('demo')}>Demo</Button>
+          </div>
+        )}
+        {camDiag && (!camDiag.secure || !camDiag.api) && (
+          <div className="notice notice-warn">
+            Camera unavailable on <strong>{camDiag.host || 'this host'}</strong>: needs HTTPS or localhost.
           </div>
         )}
 

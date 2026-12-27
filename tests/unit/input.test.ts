@@ -38,27 +38,42 @@ describe('input source errors & camera lifecycle', () => {
     setMediaDevices(null);
     const errors: Array<{ code: string; message: string }> = [];
     const camera = new CameraManager((e) => errors.push(e));
-    await expect(camera.start()).rejects.toMatchObject({ code: 'SecurityError' });
+    await expect(camera.start()).rejects.toMatchObject({ name: 'SecurityError' });
     expect(errors).toHaveLength(1);
     expect(errors[0].code).toBe('SecurityError');
     camera.dispose();
   });
 
-  it('relaxes constraints once and reports normalized permission error', async () => {
-    const calls: unknown[] = [];
+  it('does not re-prompt on permission denial and relaxes constraints once when unsupported', async () => {
+    const denyCalls: unknown[] = [];
     setMediaDevices({
       getUserMedia: async (c) => {
-        calls.push(c);
+        denyCalls.push(c);
         throw makeDomException('NotAllowedError');
       },
     });
     const errors: Array<{ code: string; message: string }> = [];
     const camera = new CameraManager((e) => errors.push(e));
     await expect(camera.start()).rejects.toMatchObject({ name: 'NotAllowedError' });
-    expect(calls).toHaveLength(2);
+    expect(denyCalls).toHaveLength(1);
+    expect(errors).toHaveLength(1);
     expect(errors[0].code).toBe('NotAllowedError');
     expect(errors[0].message).toContain('permission denied');
     camera.dispose();
+
+    const calls: unknown[] = [];
+    setMediaDevices({
+      getUserMedia: async (c) => {
+        calls.push(c);
+        if (calls.length === 1) throw makeDomException('OverconstrainedError');
+        return new FakeMediaStream([new FakeTrack('video')]) as unknown as MediaStream;
+      },
+    });
+    const relaxed = new CameraManager();
+    await relaxed.start();
+    expect(calls).toHaveLength(2);
+    expect(relaxed.getStream()).not.toBeNull();
+    relaxed.dispose();
   });
 
   it('starts, streams frames, switches camera, releases tracks and reports lost track', async () => {

@@ -214,7 +214,10 @@ export class Engine {
     this.dirty = true;
   }
 
+  private sourceGeneration = 0;
+
   async setSource(kind: SourceKind, options?: { camera?: Partial<CameraConstraints>; file?: File }): Promise<SourceCapabilities | null> {
+    const gen = ++this.sourceGeneration;
     this.recorder.getState().active && await this.stopRecording();
     this.sourceUnsub?.();
     this.sourceUnsub = null;
@@ -247,10 +250,28 @@ export class Engine {
           break;
       }
     } catch (err) {
+      if (gen !== this.sourceGeneration) return null;
       const code = err instanceof Error ? err.name : 'SourceError';
       const message = err instanceof Error ? err.message : String(err);
       this.bus.emit('source', { kind, capabilities: null, error: { code, message } });
       this.bus.emit('error', { code, message });
+      // Keep the stage live instead of a black canvas when a source fails.
+      try {
+        await this.demo.start();
+        if (gen !== this.sourceGeneration) { this.demo.stop(); return null; }
+        this.source = this.demo;
+        this.sourceUnsub = this.demo.onFrame(() => { this.dirty = true; });
+        this.resizeOutput();
+        this.dirty = true;
+        this.bus.emit('source', { kind: 'demo', capabilities: this.demoCapabilities(), error: null });
+      } catch {
+        // Demo source unavailable; leave stage idle.
+      }
+      return null;
+    }
+
+    if (gen !== this.sourceGeneration) {
+      active.stop();
       return null;
     }
 
@@ -341,6 +362,14 @@ export class Engine {
       this.processFrame(now);
     };
     this.raf = requestAnimationFrame(loop);
+  }
+
+  private demoCapabilities(): SourceCapabilities {
+    const d = this.demo;
+    return {
+      kind: 'demo', label: d.label, width: d.width, height: d.height,
+      frameRate: d.frameRate, hasAudio: d.hasAudio, canSeek: d.canSeek, canSwitchCamera: d.canSwitchCamera,
+    };
   }
 
   private drawRegionOverlay(regions: PerformanceMetrics['regions']): void {

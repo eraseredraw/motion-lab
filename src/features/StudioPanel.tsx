@@ -2,11 +2,13 @@ import { useRef } from 'react';
 import { BUILTIN_PRESETS } from '../core/defaults';
 import type { ProcessingMode } from '../core/types';
 import type { EngineApi } from '../hooks/useEngine';
+import { useCameraDiagnostic } from '../hooks/useCameraDiagnostic';
 import { Button, Section, Segmented, Slider, Toggle } from '../components/Controls';
 
 export function StudioPanel({ api }: { api: EngineApi }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const { settings, capabilities, sourceKind, sourceError, metrics } = api;
+  const camDiag = useCameraDiagnostic();
   if (!settings) return null;
 
   const onFile = (file?: File) => {
@@ -19,7 +21,19 @@ export function StudioPanel({ api }: { api: EngineApi }) {
         <div className="notice notice-error">
           <strong>{sourceError.code}</strong>
           <span>{sourceError.message}</span>
+          <Button onClick={() => void api.selectSource('camera')} variant="accent">Retry Camera</Button>
           <Button onClick={() => void api.selectSource('demo')}>Use Demo</Button>
+        </div>
+      )}
+      {camDiag && (!camDiag.secure || !camDiag.api) && (
+        <div className="notice notice-warn">
+          Camera unavailable on <strong>{camDiag.host || 'this host'}</strong>: needs HTTPS or localhost.
+          Open <strong>http://localhost:4173</strong> on this device, or serve over HTTPS for phone access.
+        </div>
+      )}
+      {camDiag && camDiag.permission === 'denied' && (
+        <div className="notice notice-warn">
+          Camera permission denied — allow it in browser site settings, then tap Camera again.
         </div>
       )}
 

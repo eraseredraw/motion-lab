@@ -30,6 +30,14 @@ export class CameraManager implements InputSource {
     this.element.playsInline = true;
     this.element.setAttribute('playsinline', '');
     this.element.crossOrigin = 'anonymous';
+    // iOS Safari / mobile browsers require the video element in the DOM for inline playback.
+    this.element.style.position = 'fixed';
+    this.element.style.width = '1px';
+    this.element.style.height = '1px';
+    this.element.style.opacity = '0';
+    this.element.style.pointerEvents = 'none';
+    this.element.style.zIndex = '-1';
+    document.body?.appendChild(this.element);
   }
 
   get label(): string { return `Camera (${this.constraints.facingMode})`; }
@@ -79,8 +87,9 @@ export class CameraManager implements InputSource {
     this.stopStreamOnly();
     this.started = true;
     if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
-      const err = { code: 'SecurityError', message: 'Camera API unavailable. Use HTTPS or localhost.' };
-      this.onLost?.(err);
+      const err = new Error('Camera API unavailable. Use HTTPS or localhost.');
+      err.name = 'SecurityError';
+      this.onLost?.({ code: err.name, message: err.message });
       throw err;
     }
     const res = RESOLUTION_MAP[this.constraints.resolution];
@@ -96,6 +105,14 @@ export class CameraManager implements InputSource {
     try {
       stream = await navigator.mediaDevices.getUserMedia({ video: videoConstraints, audio: false });
     } catch (err) {
+      const name = err instanceof Error ? err.name : '';
+      const noRetry = ['NotAllowedError', 'PermissionDeniedError', 'SecurityError', 'AbortError', 'NotReadableError'];
+      if (noRetry.includes(name)) {
+        this.started = false;
+        const normalized = normalizeSourceError(err);
+        this.onLost?.(normalized);
+        throw err;
+      }
       // Relax constraints once for devices that reject ideal constraints
       try {
         stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: this.constraints.facingMode } }, audio: false });
@@ -123,9 +140,17 @@ export class CameraManager implements InputSource {
     try {
       await this.element.play();
     } catch (err) {
-      const normalized = normalizeSourceError(err);
-      this.onLost?.(normalized);
-      throw err;
+      // Mobile browsers can abort the first play() immediately after srcObject changes.
+      await new Promise((r) => setTimeout(r, 120));
+      try {
+        await this.element.play();
+      } catch (retryErr) {
+        this.stopStreamOnly();
+        this.started = false;
+        const normalized = normalizeSourceError(retryErr);
+        this.onLost?.(normalized);
+        throw retryErr;
+      }
     }
     this.callbackHandle?.cancel();
     this.callbackHandle = attachVideoFrameCallback(this.element, () => {
@@ -167,6 +192,7 @@ export class CameraManager implements InputSource {
   dispose(): void {
     this.stop();
     this.onLost = undefined;
+    this.element.remove?.();
   }
 }
 

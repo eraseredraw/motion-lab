@@ -1,10 +1,13 @@
 import type { PowerMode } from '../core/types';
 import type { EngineApi } from '../hooks/useEngine';
+import { useCameraDiagnostic } from '../hooks/useCameraDiagnostic';
 import { Button, Section, Segmented, Slider, Stat, Toggle } from '../components/Controls';
 
 export function SettingsPanel({ api }: { api: EngineApi }) {
   const s = api.settings;
   const m = api.metrics;
+  const camDiag = useCameraDiagnostic();
+
   if (!s) return null;
   const cam = api.engine?.camera.getConstraints();
   const check = api.engine?.validateShaders();
@@ -71,7 +74,22 @@ export function SettingsPanel({ api }: { api: EngineApi }) {
           <Stat label="Shaders" value={check?.ok ? 'OK' : `${check?.errors.length ?? 0} errors`} />
           <Stat label="Input" value={m ? `${m.inputWidth}×${m.inputHeight}` : '—'} />
           <Stat label="Output" value={m ? `${m.outputWidth}×${m.outputHeight}` : '—'} />
+          <Stat label="Secure Context" value={camDiag ? (camDiag.secure ? 'YES' : 'NO') : '—'} />
+          <Stat label="Camera API" value={camDiag ? (camDiag.api ? 'OK' : 'BLOCKED') : '—'} />
+          <Stat label="Permission" value={camDiag?.permission ?? '—'} />
+          <Stat label="Camera Track" value={api.engine?.camera.getVideoTracks?.()[0]?.readyState ?? '—'} />
         </div>
+        {camDiag && (!camDiag.secure || !camDiag.api) && (
+          <div className="notice notice-warn">
+            Camera blocked: open via <strong>http://localhost:4173</strong> (not a LAN IP) or HTTPS.
+          </div>
+        )}
+        {camDiag && camDiag.permission === 'denied' && (
+          <div className="notice notice-warn">
+            Camera permission denied. Allow camera access in browser site settings, then tap Camera again.
+          </div>
+        )}
+        {api.sourceError && <div className="notice notice-error">{api.sourceError.code}: {api.sourceError.message}</div>}
         {api.fallbackReason && <div className="notice notice-warn">Canvas2D fallback: {api.fallbackReason}</div>}
         {check && !check.ok && <div className="notice notice-error">{check.errors.join('\n')}</div>}
         <div className="btn-row">

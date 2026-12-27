@@ -29,6 +29,18 @@ Date: 2026-12-26. All work local, no network services or external assets at runt
 | 21 | Documentation (12 files) | DONE | `docs/**` + this file |
 | 22 | Verification: typecheck, 53 tests (incl. control audit), production build, preview HTTP checks | DONE | see §23, §24 |
 
+## §25 Camera Reliability & Diagnostics Fix (2026-12-27)
+
+User report: "не работает камера". Fixes applied:
+- `CameraManager` throws a real `Error` with `name = 'SecurityError'` (previously a plain object, so `err.name` was undefined in `Engine.setSource`); message now surfaces in UI.
+- Hidden `<video>` attached to `document.body` (required by iOS Safari/mobile browsers for inline `play()`), removed on `dispose()`.
+- `play()` retries once after 120 ms on mobile `AbortError`; failed `play()` releases the MediaStream tracks.
+- `getUserMedia` no longer re-prompts after `NotAllowedError` / `PermissionDeniedError` / `SecurityError` / `AbortError` / `NotReadableError`; still relaxes constraints once on `OverconstrainedError`.
+- `Engine.setSource` guarded by `sourceGeneration` (prevents a late camera start from overriding a newer source) and falls back to the demo source on failure so the stage never goes black.
+- `useCameraDiagnostic` + visible banners in `StudioPanel`, `ExtractApp`, `SettingsPanel`: secure-context / Camera API / permission state, exact error, "Retry Camera" and "Use Demo" buttons, Camera Track stat.
+- Preview server bound to `0.0.0.0` (config default; earlier CLI `--host 127.0.0.1` override removed) so LAN devices can load the app; camera still requires HTTPS or localhost per browser rules.
+- `npm run verify` PASS (10 files, 53 tests); preview `/`, `/extract.html`, `/manifest.webmanifest`, `/sw.js` and LAN IP all 200.
+
 ## §24 Layer Delay Stack Fix (2026-12-26)
 
 Root cause: `WebGLRenderer.diffRing` / `maskRing` were allocated but never written, so delayed `difference` / `mask` layers sampled empty FBOs; `Canvas2DRenderer` ignored `layer.delay` for every source except `raw` and had an off-by-one in `at(0)`; `settings.frameDelay` was not wired into either renderer.

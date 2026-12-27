@@ -24,7 +24,7 @@ beforeEach(() => localStorage.clear());
 
 function makeApi() {
   const engine = {
-    camera: { getConstraints: () => ({ facingMode: 'environment', resolution: 'medium', frameRate: 30 }) },
+    camera: { getConstraints: () => ({ facingMode: 'environment', resolution: 'medium', frameRate: 30 }), getVideoTracks: () => [] },
     video: { element: { playbackRate: 1 } },
     getActivePresetId: () => 'classic-difference',
     getSettings: () => cloneSettings(DEFAULT_SETTINGS),

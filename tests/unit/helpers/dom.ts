@@ -189,11 +189,13 @@ export class FakeVideo extends FakeEventTarget {
   playsInline = false;
   crossOrigin = '';
   src = '';
+  style = {} as Record<string, string>;
   srcObject: MediaStream | null = null;
   pixels = new Uint8ClampedArray(640 * 480 * 4);
   setAttribute(): void {}
   removeAttribute(name: string): void { if (name === 'src') this.src = ''; }
   load(): void {}
+  remove(): void {}
   async play(): Promise<void> { this.paused = false; this.dispatchEvent({ type: 'play' }); }
   pause(): void { this.paused = true; this.dispatchEvent({ type: 'pause' }); }
 }
